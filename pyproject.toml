@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "zanauth"
+version = "2026.12.0"
+description = "Official ZanAuth SDK for Python: sign-in, sealed sessions, token verification, and the management API."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "ZanHosting Corporation" }]
+keywords = ["zanauth", "oauth2", "openid-connect", "oidc", "pkce", "jwt", "authentication", "post-quantum", "ml-dsa"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Security",
+    "Typing :: Typed",
+]
+dependencies = ["cryptography>=46"]
+
+[project.urls]
+Homepage = "https://github.com/zanhosting/zanauth-python"
+Documentation = "https://zanauth.com/docs"
+Changelog = "https://github.com/zanhosting/zanauth-python/blob/main/CHANGELOG.md"
+Issues = "https://github.com/zanhosting/zanauth-python/issues"
+
+[tool.setuptools]
+packages = ["zanauth"]
+
+[tool.setuptools.package-data]
+zanauth = ["py.typed"]
