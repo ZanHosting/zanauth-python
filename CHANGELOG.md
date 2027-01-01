@@ -2,6 +2,13 @@
 
 Versions follow [Calendar Versioning](https://calver.org): year, month, and a number that counts up within the month.
 
+## 2027.1.0
+
+- The library itself is unchanged since 2026.12.2.
+- The web sign-in example passes the user's IP address when it finishes the sign-in and at every refresh, as ZanAuth's IP address check needs.
+- The README says that adding a secret or a key to a machine takes the Credentials manager role.
+- The sign-up fields and an app's profile fields take only -1 (off), 1 (optional) or 100 (required), as their descriptions say.
+
 ## 2026.12.2
 
 - `api_url` must be https, except on localhost: an app that gives a plain http address of another machine stops with `invalid_config` until it's https.

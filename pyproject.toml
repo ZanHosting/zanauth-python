@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "zanauth"
-version = "2026.12.2"
+version = "2027.1.0"
 description = "Official ZanAuth SDK for Python: sign-in, sealed sessions, token verification, and the management API."
 readme = "README.md"
 requires-python = ">=3.11"

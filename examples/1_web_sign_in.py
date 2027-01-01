@@ -38,6 +38,10 @@ class Handler(BaseHTTPRequestHandler):
         jar.load(self.headers.get("Cookie") or "")
         return {name: morsel.value for name, morsel in jar.items()}
 
+    def _client_ip(self) -> str:
+        # The user's IP address, as this server saw the request come from. Behind a proxy or load balancer, use the address your own proxy recorded, and never a header that a visitor can set.
+        return self.client_address[0]
+
     def _session(self) -> Session | None:
         try:
             return client.session.open(self._cookies(), KEY)
@@ -51,7 +55,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path.startswith("/callback"):
             try:
                 pending = client.session.open_pending(self._cookies(), KEY)
-                session = client.sign_in.finish(f"http://localhost:8000{self.path}", pending)
+                session = client.sign_in.finish(f"http://localhost:8000{self.path}", pending, client_ip=self._client_ip())
                 cookies = [*set_cookies(client.session.seal(session, KEY)), cleared("za_pending")]
             except ZanAuthError as error:
                 self._text(400, f"Sign-in failed: {error.code}")
@@ -67,7 +71,7 @@ class Handler(BaseHTTPRequestHandler):
             cookies: list[str] = []
             if session.refresh_token and time.time() >= session.access_token_expires_at - 30:
                 try:
-                    session = client.session.refresh(session)
+                    session = client.session.refresh(session, client_ip=self._client_ip())
                 except ZanAuthError as error:
                     # Only invalid_grant ends the session. After anything else, such as an outage, it stays and the next request tries again.
                     if error.oauth_error != "invalid_grant":
