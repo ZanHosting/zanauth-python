@@ -21,6 +21,7 @@ from ._auth import ClientAuth
 from ._b64 import b64url_decode, b64url_encode
 from ._discovery import DiscoveryCache
 from ._grant import request_tokens
+from ._http import client_ip_fields
 from .errors import SessionError
 from .models import Claims, PendingSignIn, SealedCookies, Session
 from .tokens import TokensClient
@@ -199,14 +200,18 @@ class SessionClient:
             raise SessionError(expired, "The cookie has ended.")
         return body
 
-    def refresh(self, session: Session) -> Session:
-        """Exchange the session's refresh token for new tokens (refresh tokens rotate on use)."""
+    def refresh(self, session: Session, *, client_ip: str | None = None) -> Session:
+        """Exchange the session's refresh token for new tokens (refresh tokens rotate on use).
+
+        ``client_ip`` is the visitor's IP address, needed when ZanAuth's IP address check is on.
+        """
+        address = client_ip_fields(client_ip)
         if not session.refresh_token:
             raise SessionError("invalid_session", "The session has no refresh token.")
         data = request_tokens(
             self._discovery,
             self._auth,
-            {"grant_type": "refresh_token", "refresh_token": session.refresh_token},
+            {"grant_type": "refresh_token", "refresh_token": session.refresh_token, **address},
             self._timeout,
         )
         claims = None

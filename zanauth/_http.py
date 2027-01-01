@@ -6,16 +6,18 @@ Never logs tokens, secrets, authorization codes, or request bodies.
 from __future__ import annotations
 
 import http.client
+import ipaddress
 import json
+import re
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from typing import Any, Mapping
 
-from .errors import HttpError
+from .errors import ConfigError, HttpError
 
-SDK_VERSION = "2026.12.1"
+SDK_VERSION = "2026.12.2"
 USER_AGENT = f"zanauth-python/{SDK_VERSION}"
 
 
@@ -30,6 +32,35 @@ def _extract_request_id(headers: Any) -> str | None:
 
 
 MAX_RESPONSE_BYTES = 1 << 20
+
+
+# What http.client carries in a header value: a tab, and any printable Latin-1 character.
+_HEADER_VALUE = re.compile(r"[\t\x20-\x7e\x80-\xff]*")
+
+
+def check_header_values(headers: Mapping[str, str]) -> None:
+    """Refuse a value no header can carry here: http.client's own error would repeat the token or key in it."""
+    for name, value in headers.items():
+        if not _HEADER_VALUE.fullmatch(value):
+            raise ConfigError(
+                "invalid_config",
+                f"The {name} header holds a line break or another character a header can't carry. "
+                "Look at the token or key you passed.",
+            )
+
+
+def client_ip_fields(client_ip: str | None) -> dict[str, str]:
+    """The form field that tells ZanAuth the visitor's address for its IP address check, or none."""
+    if client_ip is None:
+        return {}
+    try:
+        # A zone ("%eth0") means something on one machine only.
+        if not isinstance(client_ip, str) or "%" in client_ip:
+            raise ValueError
+        ipaddress.ip_address(client_ip)
+    except ValueError:
+        raise ConfigError("invalid_config", "client_ip is one IP address, such as 203.0.113.7 or 2001:db8::1.") from None
+    return {"za_client_ip": client_ip}
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -69,6 +100,7 @@ def request_json(
     }
     if headers:
         req_headers.update(headers)
+    check_header_values(req_headers)
 
     data: bytes | None = None
     if form is not None:

@@ -13,6 +13,7 @@ from ._b64 import b64url_encode
 from ._discovery import DiscoveryCache
 from ._auth import ClientAuth
 from ._grant import request_tokens
+from ._http import client_ip_fields
 from .errors import CallbackError, ConfigError, TokenError
 from .models import PendingSignIn, Session, SignInOptions, SignInStart
 from .session import _session_from_answer
@@ -92,6 +93,9 @@ class SignInClient:
         if opts.resource is not None:
             params["resource"] = opts.resource
         params.update(opts.extra_parameters)
+        # After the extra parameters, so that the option counts when both name the key.
+        if opts.invite_key:
+            params["za_invite_key"] = opts.invite_key
 
         sep = "&" if "?" in auth_endpoint else "?"
         url = auth_endpoint + sep + urllib.parse.urlencode(params)
@@ -104,8 +108,12 @@ class SignInClient:
         )
         return SignInStart(url=url, pending=pending)
 
-    def finish(self, callback_url: str, pending: PendingSignIn) -> Session:
-        """Validate callback query parameters, exchange the code, and verify the ID token."""
+    def finish(self, callback_url: str, pending: PendingSignIn, *, client_ip: str | None = None) -> Session:
+        """Validate callback query parameters, exchange the code, and verify the ID token.
+
+        ``client_ip`` is the visitor's IP address, needed when ZanAuth's IP address check is on.
+        """
+        address = client_ip_fields(client_ip)
         if self._clock() >= pending.expires_at:
             raise CallbackError("pending_expired", "The sign-in took too long. Start it again.")
         parsed = urllib.parse.urlparse(callback_url)
@@ -145,6 +153,7 @@ class SignInClient:
                 "code": code,
                 "redirect_uri": pending.redirect_uri,
                 "code_verifier": pending.code_verifier,
+                **address,
             },
             self._timeout,
         )

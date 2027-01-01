@@ -200,6 +200,45 @@ class Tokens(unittest.TestCase):
         with self.assertRaises(TokenError):
             cache.get_key("k2")
 
+    def test_kept_keys_end_a_day_after_the_last_good_read(self):
+        clock = [0.0]
+        served = [{"k1": {"kid": "k1"}}]
+        cache = DiscoveryCache(ISSUER, now=lambda: clock[0])
+
+        def read():
+            if served[0] is None:
+                raise HttpError("network_error", "down")
+            return served[0]
+
+        cache.keys._read = read
+        self.assertTrue(cache.get_key("k1"))
+        served[0] = None
+        clock[0] = 86399
+        self.assertTrue(cache.get_key("k1"))
+        for at in (86400, 86401, 200000):  # at the end, between two tries, and later
+            clock[0] = at
+            with self.assertRaises(HttpError):
+                cache.get_key("k1")
+        served[0] = {"k1": {"kid": "k1"}}
+        clock[0] = 200060
+        self.assertTrue(cache.get_key("k1"))
+
+    def test_a_value_no_header_carries_is_not_repeated(self):
+        for bad in ("zk_SECRET\n", "zk_SECRET\r\nX: 1", "zk_SECRET\x00", "zk_SECRET\u2019"):
+            client = Client(ISSUER, "app-1", api_url="http://localhost:1", api_token=lambda: bad)
+            client.account._discovery.endpoint = lambda name: "http://localhost:1/u"
+            for call in (client.api.galaxies.list, lambda: client.account.userinfo(bad)):
+                with self.assertRaises(ConfigError) as caught:
+                    call()
+                self.assertNotIn("SECRET", str(caught.exception) + repr(caught.exception.__context__))
+
+    def test_the_api_url_is_https(self):
+        for bad in ("http://api.example.test", "ftp://localhost", "api.example.test", ""):
+            with self.assertRaises(ConfigError):
+                Client(ISSUER, "app-1", api_url=bad)
+        for good in ("https://api.example.test", "http://localhost:8080", "http://127.0.0.1", "http://[::1]:1"):
+            Client(ISSUER, "app-1", api_url=good)
+
     def test_one_reader_others_served(self):
         clock = [0.0]
         cache = DiscoveryCache(ISSUER, now=lambda: clock[0])

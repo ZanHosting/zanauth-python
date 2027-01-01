@@ -2,6 +2,18 @@
 
 Versions follow [Calendar Versioning](https://calver.org): year, month, and a number that counts up within the month.
 
+## 2026.12.2
+
+- `api_url` must be https, except on localhost: an app that gives a plain http address of another machine stops with `invalid_config` until it's https.
+- The customer area takes back a role invite to a team: `team.delete_role_invite`, for a galaxy and for a solar system.
+- Signing keys and the discovery document that can't be read again are used for at most 24 hours: an app that hasn't been able to read ZanAuth's keys for 24 hours refuses tokens until it can.
+- A token or key that can't go into a header raises `ConfigError`, which doesn't repeat it.
+- The web examples' request log leaves out the query, and the machine token example follows no redirect.
+- A printed started sign-in leaves out `state`, `nonce` and the login hint.
+- The web sign-in example signs out only on a POST from its own page.
+- `sign_in.finish`, `session.refresh`, `tokens.introspect` and `request.authenticate` take an optional `client_ip`, the visitor's address: with ZanAuth's IP address check on, a server-side app that passes it keeps its users signed in at a refresh.
+- The sign-in options take `invite_key`, the `za_invite_key` of an invite link, so that an invited user can sign up.
+
 ## 2026.12.1
 
 - A token whose header has `crit` is refused, as RFC 7515 requires.

@@ -38,12 +38,14 @@ On your first visit, choose **Create an account** on the sign-in page, pick **Em
 - `client.sign_in.start` / `finish`: Runs an OAuth 2.0 authorization code flow that always uses PKCE (`S256`), `state`, and `nonce`, with RFC 9207 `iss` callback validation.
 - `client.session.seal` / `open` / `open_pending` / `refresh`: Manages the shared sealed session cookie format used across all ZanAuth SDKs. `seal` returns the cookies to set along with any leftover cookie names to delete; sessions larger than 3,800 bytes are split across `za_session` and `za_session.1`, and a session too large for two cookies raises `invalid_config`. Stored sessions keep `subject` and `issuer` rather than the raw ID token. The ID token's claims are available on `session.claims` after `finish` and `refresh`, and a refresh that returns a different subject or issuer is rejected. An expired session cookie is refused with `token_expired`, and `open_pending` refuses an expired pending sign-in with `pending_expired`, the same code `sign_in.finish` gives. Use `generate_session_key()` to create a session key, and pass a list of keys to rotate keys without signing users out.
 - `client.sign_out.url`: Builds the hosted sign-out URL.
-- `client.tokens.verify_access_token` / `verify_id_token`: Verifies tokens locally with no network calls once discovery metadata and signing keys are cached. Use `introspect` for static API keys, which makes a network call.
+- `client.tokens.verify_access_token` / `verify_id_token`: Verifies tokens locally with no network calls once discovery metadata and signing keys are cached. The keys are read again after 10 minutes; if that fails, the copy from the last good read serves for at most 24 hours after it. Use `introspect` for static API keys, which makes a network call.
 - `client.request.authenticate(request, audience)`: Authenticates an incoming request and returns `SignedIn` or `SignedOut` without raising. Pass `session_keys=` to also check the session cookie.
 - `client.machine.token(scopes, resource)`: Requests and caches `client_credentials` access tokens.
 - `client.account.url`: Returns the hosted account page URL.
 
 Pass either a client secret, a `PrivateKey(pem, alg, kid)` for signed client assertions (`private_key_jwt`), or no credential at all for a public app.
+
+`client.sign_in.finish`, `client.session.refresh`, `client.tokens.introspect` and `client.request.authenticate` take an optional `client_ip`, which goes to ZanAuth as `za_client_ip`. You need it when the organization or the app has the IP address check on, or a static key is limited to address ranges: without it ZanAuth sees your server's address, not the visitor's. ZanAuth uses it only when your app has a client secret. Pass it when you finish the sign-in and at every refresh: an app that passes it only at the refresh can still sign out a user who has both an IPv4 and an IPv6 address. Pass the address your server saw the request come from. If your app is behind a proxy or load balancer, use the address your own proxy recorded, and never a header that a visitor can set.
 
 Anything marked as internal may change at any time.
 
@@ -55,11 +57,12 @@ Web apps sign users out immediately because the browser's `Referer` header ident
 
 ## ZanAuth-initiated sign-in
 
-If your app registers an `initiate_login_uri`, ZanAuth can initiate sign-in by redirecting the user to that URL with `iss` and `login_hint` query parameters:
+If your app registers an `initiate_login_uri`, ZanAuth can initiate sign-in by redirecting the user to that URL with `iss` and `login_hint` query parameters. An invite link also leads there and carries `za_invite_key`. Pass it on, or the invited user can't sign up.
 
 ```python
 clients = {client.issuer: client for client in (first, second)}  # one client per issuer
-started = start_from_initiate_login(query.get("iss"), query.get("login_hint"), clients.get, redirect_uri)
+started = start_from_initiate_login(query.get("iss"), query.get("login_hint"), clients.get, redirect_uri,
+                                    SignInOptions(invite_key=query.get("za_invite_key")))
 # Seal started.pending and redirect to started.url, just like after client.sign_in.start.
 ```
 

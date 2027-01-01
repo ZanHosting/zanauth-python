@@ -747,6 +747,9 @@ class _GalaxiesSolarSystemsTeam:
     def __init__(self, request: Request) -> None:
         self._request = request
 
+    def delete_role_invite(self, galaxy_id: str, solar_system_id: str, role_invite_id: str, *, idempotency_key: str | None = None) -> Any:
+        return self._request("DELETE", f"/galaxies/{segment(galaxy_id)}/solar_systems/{segment(solar_system_id)}/team/role_invites/{segment(role_invite_id)}", idempotency_key=idempotency_key)
+
     def get(self, galaxy_id: str, solar_system_id: str, being_id: str, *, idempotency_key: str | None = None) -> Any:
         return self._request("GET", f"/galaxies/{segment(galaxy_id)}/solar_systems/{segment(solar_system_id)}/team/{segment(being_id)}", idempotency_key=idempotency_key)
 
@@ -924,6 +927,9 @@ class _GalaxiesSolarSystems:
 class _GalaxiesTeam:
     def __init__(self, request: Request) -> None:
         self._request = request
+
+    def delete_role_invite(self, galaxy_id: str, role_invite_id: str, *, idempotency_key: str | None = None) -> Any:
+        return self._request("DELETE", f"/galaxies/{segment(galaxy_id)}/team/role_invites/{segment(role_invite_id)}", idempotency_key=idempotency_key)
 
     def get(self, galaxy_id: str, being_id: str, *, idempotency_key: str | None = None) -> Any:
         return self._request("GET", f"/galaxies/{segment(galaxy_id)}/team/{segment(being_id)}", idempotency_key=idempotency_key)

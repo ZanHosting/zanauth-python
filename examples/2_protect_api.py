@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from zanauth import Client, IncomingRequest, SignedIn
@@ -16,6 +17,10 @@ client = Client(ISSUER, CLIENT_ID)
 
 
 class ApiHandler(BaseHTTPRequestHandler):
+    def log_message(self, format: str, *args: object) -> None:
+        # A request's query can hold a sign-in code, so it stays out of the log.
+        super().log_message("%s", re.sub(r"\?[^ '\"]*", "", format % args))
+
     def do_GET(self) -> None:
         req = IncomingRequest(headers=dict(self.headers.items()), method="GET", url=self.path)
         result = client.request.authenticate(req, audience=AUDIENCE)

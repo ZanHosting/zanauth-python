@@ -1,7 +1,8 @@
 """Cached OpenID Connect discovery and JWKS.
 
 Both are cached for up to 10 minutes so removed keys stop being trusted promptly.
-On a failed refresh, the cached copy is kept and retries wait 1 minute.
+On a failed refresh, the cached copy is kept and retries wait 1 minute, until 24 hours
+after the last successful read: from then on there is no copy and the read's error is raised.
 An unknown ``kid`` triggers an early JWKS refresh, also rate-limited to once per minute.
 """
 
@@ -17,7 +18,15 @@ from .errors import TokenError, ZanAuthError
 
 MAX_AGE_SECONDS = 600.0
 RETRY_SECONDS = 60.0
+MAX_KEPT_SECONDS = 86400.0
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
+
+
+def https_or_local(url: str) -> bool:
+    """Return True for an https URL, or a plain http URL on this machine."""
+    parsed = urllib.parse.urlsplit(url or "")
+    local = parsed.hostname in LOCAL_HOSTS
+    return bool(parsed.hostname) and (parsed.scheme == "https" or (parsed.scheme == "http" and local))
 
 
 class _Cached:
@@ -38,7 +47,7 @@ class _Cached:
 
     def get(self, *, early: bool = False) -> Any:
         """Return the cached value, refreshing when stale or when ``early`` is True (at most once per minute)."""
-        value = self.value
+        value = self.value if self._now() - self.read_at < MAX_KEPT_SECONDS else None
         if value is not None and not early:
             if self._now() - self.read_at < MAX_AGE_SECONDS:
                 return value
@@ -55,7 +64,7 @@ class _Cached:
                     self._error = None
                 except ZanAuthError as error:
                     self._error = error
-            if self.value is None:
+            if self.value is None or now - self.read_at >= MAX_KEPT_SECONDS:
                 raise self._error
             return self.value
         finally:

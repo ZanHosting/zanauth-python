@@ -10,7 +10,7 @@ from typing import Any, Callable, Mapping
 from ._auth import ClientAuth
 from ._b64 import b64url_decode
 from ._discovery import DiscoveryCache
-from ._http import request_json
+from ._http import client_ip_fields, request_json
 from ._verify import verify
 from .errors import ConfigError, TokenError
 from .models import Claims, Introspection
@@ -162,11 +162,16 @@ class TokensClient:
             raise TokenError("invalid_audience", "An ID token for several audiences must name this client as 'azp'.")
         return _build_claims(payload)
 
-    def introspect(self, static_key: str) -> Introspection:
-        """Introspect a static API key with ZanAuth (RFC 7662). Makes a network request."""
+    def introspect(self, static_key: str, *, client_ip: str | None = None) -> Introspection:
+        """Introspect a static API key with ZanAuth (RFC 7662). Makes a network request.
+
+        ``client_ip`` is the caller's IP address, needed when the key is limited to address ranges
+        or ZanAuth's IP address check is on.
+        """
+        address = client_ip_fields(client_ip)
         if not self._auth.confidential:
             raise ConfigError("missing_credential", "Introspection needs the app's credential.")
-        form = {"token": static_key}
+        form = {"token": static_key, **address}
         # RFC 7523 client assertions always set `aud` to the token endpoint.
         headers = self._auth.apply(self._discovery.endpoint("token_endpoint"), form)
         data, _ = request_json(

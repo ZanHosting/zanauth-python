@@ -11,7 +11,8 @@ import urllib.request
 import uuid
 from typing import Any, Callable, Iterator, Mapping, Protocol
 
-from ._http import _OPENER, USER_AGENT, _extract_request_id
+from ._discovery import https_or_local
+from ._http import _OPENER, USER_AGENT, _extract_request_id, check_header_values
 from .errors import ConfigError, HttpError
 
 Body = Mapping[str, Any]
@@ -52,6 +53,8 @@ def _read(resp: Any, deadline: float) -> bytes:
 
 class ApiRequest:
     def __init__(self, api_url: str, token: Callable[[], str], timeout: float = 15.0) -> None:
+        if not https_or_local(api_url):
+            raise ConfigError("invalid_config", "The api URL is an https URL (http only on this machine).")
         self._base = api_url.rstrip("/")
         self._token = token
         self._timeout = timeout
@@ -84,6 +87,7 @@ class ApiRequest:
         return self._send(method, url, headers, data, follow=True)
 
     def _send(self, method: str, url: str, headers: dict[str, str], data: bytes | None, *, follow: bool) -> Any:
+        check_header_values(headers)
         req = urllib.request.Request(url, data=data, headers=headers, method=method)
         deadline = time.monotonic() + self._timeout
         try:

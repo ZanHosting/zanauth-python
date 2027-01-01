@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
+from ._http import client_ip_fields
 from .errors import TokenError, ZanAuthError
 from .models import AuthResult, IncomingRequest, SignedIn, SignedOut
 from .session import SESSION_COOKIE, Keys, SessionClient
@@ -34,11 +35,13 @@ class RequestClient:
         *,
         session_keys: Keys | None = None,
         cookie_name: str = SESSION_COOKIE,
+        client_ip: str | None = None,
     ) -> AuthResult:
         """Authenticate a Bearer token, or fall back to the session cookie when ``session_keys`` is provided.
 
         JWTs are verified locally. Any other Bearer value is treated as a static API key
-        and sent to ZanAuth's introspection endpoint when this client has a credential.
+        and sent to ZanAuth's introspection endpoint when this client has a credential, with
+        ``client_ip`` (the caller's IP address) when you give it.
         """
         if not audience:
             return SignedOut(reason="The expected audience is empty.", code="invalid_config")
@@ -51,6 +54,7 @@ class RequestClient:
         incoming = IncomingRequest(headers=headers)
 
         try:
+            client_ip_fields(client_ip)
             authorization = incoming.get_header("Authorization")
             if authorization:
                 scheme, _, token = authorization.strip().partition(" ")
@@ -59,7 +63,7 @@ class RequestClient:
                     return SignedOut(reason="The Authorization header holds no Bearer token.", code="invalid_token")
                 if token.count(".") == 2 or not self._confidential:
                     return SignedIn(claims=self._tokens.verify_access_token(token, audience), token=token)
-                found = self._tokens.introspect(token)
+                found = self._tokens.introspect(token, client_ip=client_ip)
                 if not found.active:
                     raise TokenError("invalid_token", "The key is not active.")
                 if not _audience_matches(found.raw.get("aud"), audience):

@@ -25,13 +25,21 @@ tok = client.machine.token(
 ends = datetime.fromtimestamp(tok.expires_at, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
 print(f"Token type: {tok.token_type}, ends: {ends}, scope: {tok.scope or '(none: a token with roles has an empty scope)'}")
 
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """urllib would send the Authorization header on to wherever a redirect points."""
+
+    def redirect_request(self, *args: object) -> None:
+        return None
+
+
 # Set EXAMPLE_API_URL to the address of an API, such as example 2's http://127.0.0.1:8001/, to send it the token.
 # Never log or print the token.
 api = os.environ.get("EXAMPLE_API_URL")
 if api:
     request = urllib.request.Request(api, headers={"Authorization": f"Bearer {tok.token}"})
     try:
-        with urllib.request.urlopen(request, timeout=10) as answer:
+        with urllib.request.build_opener(NoRedirect).open(request, timeout=10) as answer:
             print(f"{api} answered {answer.status}: {answer.read().decode()}")
     except urllib.error.HTTPError as refused:
         print(f"{api} answered {refused.code}: {refused.read().decode()}")

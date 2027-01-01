@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import time
-import urllib.parse
 from typing import Callable
 
 from ._api_generated import Api
 from ._api_transport import ApiRequest
 from ._auth import ClientAuth, PrivateKey
-from ._discovery import LOCAL_HOSTS, DiscoveryCache
+from ._discovery import DiscoveryCache, https_or_local
 from .account import AccountClient
 from .errors import ConfigError
 from .machine import MachineClient
@@ -39,9 +38,7 @@ class Client:
         api_url: str = "https://zanauth.com",
         api_token: Callable[[], str] | None = None,
     ) -> None:
-        parsed = urllib.parse.urlsplit(issuer or "")
-        local = parsed.hostname in LOCAL_HOSTS
-        if not parsed.hostname or not (parsed.scheme == "https" or (parsed.scheme == "http" and local)):
+        if not https_or_local(issuer):
             raise ConfigError("invalid_config", "The issuer is an https URL (http only on this machine).")
         if not client_id:
             raise ConfigError("invalid_config", "client_id is empty.")

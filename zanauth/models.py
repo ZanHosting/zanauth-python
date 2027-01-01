@@ -16,14 +16,16 @@ class SignInOptions:
     ui_locales: str | None = None
     resource: str | None = None
     extra_parameters: Mapping[str, str] = field(default_factory=dict)
+    # The key of an invite the person opened, sent as za_invite_key. It accepts the invite, so printing leaves it out.
+    invite_key: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PendingSignIn:
     """Values produced by ``sign_in.start`` and required by ``sign_in.finish``."""
 
-    state: str
-    nonce: str
+    state: str = field(repr=False)
+    nonce: str = field(repr=False)
     code_verifier: str = field(repr=False)
     redirect_uri: str
     expires_at: int
@@ -33,7 +35,7 @@ class PendingSignIn:
 class SignInStart:
     """Return value of ``client.sign_in.start()``."""
 
-    url: str
+    url: str = field(repr=False)
     pending: PendingSignIn
 
 

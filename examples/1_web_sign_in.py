@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import html
 import os
+import re
 import sys
 import time
 from http.cookies import SimpleCookie
@@ -28,6 +29,10 @@ FLAGS = "HttpOnly; SameSite=Lax; Path=/" + ("" if REDIRECT_URI.startswith("http:
 
 
 class Handler(BaseHTTPRequestHandler):
+    def log_message(self, format: str, *args: object) -> None:
+        # A request's query can hold a sign-in code, so it stays out of the log.
+        super().log_message("%s", re.sub(r"\?[^ '\"]*", "", format % args))
+
     def _cookies(self) -> dict[str, str]:
         jar = SimpleCookie()
         jar.load(self.headers.get("Cookie") or "")
@@ -53,8 +58,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._redirect("/", cookies)
         elif self.path == "/logout":
-            url = client.sign_out.url(self._session(), return_to="http://localhost:8000/")
-            self._redirect(url, [cleared("za_session"), cleared("za_session.1")])
+            self._redirect("/", [])
         else:
             session = self._session()
             if session is None:
@@ -73,12 +77,20 @@ class Handler(BaseHTTPRequestHandler):
                     self._html('<a href="/login">Sign in again</a>', [cleared("za_session"), cleared("za_session.1")])
                     return
                 cookies = set_cookies(client.session.seal(session, KEY))
-            # A link sends this page's address along, so ZanAuth signs the user out without asking.
+            # The browser sends this app's address along, so ZanAuth signs the user out without asking.
             self._html(
                 f'Signed in as {html.escape(session.subject or "")}. <a href="{html.escape(client.account.url())}">Account</a> '
-                '<a href="/logout">Sign out</a>',
+                '<form method="post" action="/logout"><button>Sign out</button></form>',
                 cookies,
             )
+
+    def do_POST(self) -> None:
+        # Only this app's own form signs out: another site's link is a GET, and its POST brings no SameSite=Lax cookie.
+        if self.path != "/logout" or "za_session" not in self._cookies():
+            self._redirect("/", [])
+            return
+        url = client.sign_out.url(self._session(), return_to="http://localhost:8000/")
+        self._redirect(url, [cleared("za_session"), cleared("za_session.1")])
 
     def _redirect(self, location: str, cookies: list[str]) -> None:
         self.send_response(302)

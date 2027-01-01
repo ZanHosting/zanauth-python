@@ -1,4 +1,4 @@
-# Publishes the package to PyPI when a version tag (v2026.12.1) is pushed.
+# Publishes the package to PyPI when a version tag (v2026.12.2) is pushed.
 # It uses PyPI trusted publishing: the project's settings on pypi.org name this
 # repository and this workflow, so no token is stored anywhere.
 name: Publish
