@@ -93,6 +93,8 @@ class TokensClient:
         listed = self._discovery.get_document().get("id_token_signing_alg_values_supported")
         if alg.lower() == "none" or not isinstance(listed, list) or alg not in listed:
             raise TokenError("algorithm_not_allowed", "The issuer does not sign with this algorithm.")
+        if "crit" in header:
+            raise TokenError("invalid_token", "JWT header has critical extensions (crit), and this SDK supports none.")
 
         typ = header.get("typ")
         if types is None:

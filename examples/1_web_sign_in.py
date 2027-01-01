@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import html
 import os
+import sys
 import time
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -61,7 +62,16 @@ class Handler(BaseHTTPRequestHandler):
                 return
             cookies: list[str] = []
             if session.refresh_token and time.time() >= session.access_token_expires_at - 30:
-                session = client.session.refresh(session)
+                try:
+                    session = client.session.refresh(session)
+                except ZanAuthError as error:
+                    # Only invalid_grant ends the session. After anything else, such as an outage, it stays and the next request tries again.
+                    if error.oauth_error != "invalid_grant":
+                        print(f"Refresh failed: {error.code} {error.oauth_error or ''}: {error.message}", file=sys.stderr)
+                        self._text(503, "We couldn't refresh your session right now. Reload the page to try again.")
+                        return
+                    self._html('<a href="/login">Sign in again</a>', [cleared("za_session"), cleared("za_session.1")])
+                    return
                 cookies = set_cookies(client.session.seal(session, KEY))
             # A link sends this page's address along, so ZanAuth signs the user out without asking.
             self._html(

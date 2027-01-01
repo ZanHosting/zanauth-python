@@ -15,7 +15,7 @@ from typing import Any, Mapping
 
 from .errors import HttpError
 
-SDK_VERSION = "2026.12.0"
+SDK_VERSION = "2026.12.1"
 USER_AGENT = f"zanauth-python/{SDK_VERSION}"
 
 

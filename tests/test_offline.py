@@ -291,6 +291,15 @@ class Tokens(unittest.TestCase):
         self.assertEqual(self.code(make_jwt(self.key, "EdDSA", nbf=NOW + 30)), "ok")
         self.assertEqual(self.client.request.authenticate({}, "api").code, "missing_credential")
 
+    def test_a_token_with_crit_is_refused(self):
+        for crit in (["x-unknown"], []):
+            with self.subTest(crit=crit):
+                self.assertEqual(self.code(make_jwt(self.key, "EdDSA", head={"crit": crit})), "invalid_token")
+                identity = make_jwt(self.key, "EdDSA", typ="JWT", head={"crit": crit}, aud="app-1", nonce="n")
+                with self.assertRaises(TokenError) as raised:
+                    self.client.tokens.verify_id_token(identity, "n")
+                self.assertEqual(raised.exception.code, "invalid_token")
+
     def test_a_token_without_sub_or_iat_is_refused(self):
         def without(claim: str, **how) -> str:
             head, body, _ = make_jwt(self.key, "EdDSA", **how).split(".")
